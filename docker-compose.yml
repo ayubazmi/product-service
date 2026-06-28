@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  product-db:
+    image: postgres:15-alpine
+    container_name: shopflow-product-db
+    environment:
+      POSTGRES_USER: shopflow
+      POSTGRES_PASSWORD: shopflow123
+      POSTGRES_DB: productdb
+    volumes:
+      - product_db_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"        # 5434 — user-service ne 5433 liya tha
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopflow -d productdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shopflow-network
+
+  product-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shopflow-product-service
+    environment:
+      DATABASE_URL: postgresql://shopflow:shopflow123@product-db:5432/productdb
+    ports:
+      - "8002:8002"
+    depends_on:
+      product-db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - shopflow-network
+
+volumes:
+  product_db_data:
+
+networks:
+  shopflow-network:
+    name: shopflow-network
+    driver: bridge
